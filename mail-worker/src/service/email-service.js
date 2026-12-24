@@ -25,6 +25,7 @@ import { att } from '../entity/att';
 import telegramService from './telegram-service';
 import webhookService from './webhook-service';
 import forwardMime from '../utils/forward-mime';
+import getMailCopyDestination from '../utils/mail-copy-rule';
 
 const emailService = {
 
@@ -965,6 +966,21 @@ const emailService = {
 	async forwardOnSiteEmail(c, emailRowList, { sendParams }) {
 
 		const { tgBotStatus, tgChatId, forwardStatus, forwardEmail, webhookStatus, webhookUrl, webhookRetry, webhookSecret, ruleEmail, ruleType } = await settingService.query(c);
+		const copyRecipient = emailRowList.find(row => row.status === emailConst.status.RECEIVE &&
+			getMailCopyDestination(c.env, row.toEmail));
+		if (copyRecipient) {
+			const destination = getMailCopyDestination(c.env, copyRecipient.toEmail);
+			try {
+				const result = await forwardMime.send(c.env.forward, {
+					...sendParams,
+					attachments: await this.toCloudflareAttachments(sendParams.attachments || []),
+					receiveEmail: [{ address: copyRecipient.toEmail, name: copyRecipient.toName || '' }]
+				}, destination);
+				if (result?.error) console.error('Unable to forward the mailbox copy:', result.error);
+			} catch (e) {
+				console.error('Unable to forward the mailbox copy:', e);
+			}
+		}
 
 		if (ruleType === settingConst.ruleType.RULE) {
 			const emails = ruleEmail.split(',');
