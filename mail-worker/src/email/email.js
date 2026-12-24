@@ -12,6 +12,7 @@ import userService from '../service/user-service';
 import telegramService from '../service/telegram-service';
 import aiService from '../service/ai-service';
 import webhookService from '../service/webhook-service';
+import getMailCopyDestination from '../utils/mail-copy-rule';
 
 export async function email(message, env, ctx) {
 
@@ -160,6 +161,14 @@ export async function email(message, env, ctx) {
 
 		emailRow = await emailService.completeReceive({ env }, account ? emailConst.status.RECEIVE : emailConst.status.NOONE, emailRow.emailId);
 
+		const copyDestination = account && getMailCopyDestination(env, message.to);
+		if (copyDestination) {
+			try {
+				await message.forward(copyDestination);
+			} catch (e) {
+				console.error('Unable to forward the mailbox copy:', e);
+			}
+		}
 
 		if (ruleType === settingConst.ruleType.RULE) {
 
